@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gangneung-fishing",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": ["serve", "-p", "3900", "C:\\Users\\USER\\Desktop\\gangneung-fishing"],
+      "port": 3900
+    }
+  ]
+}

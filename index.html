@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="낚시물때">
+<meta name="theme-color" content="#0a1628">
+<link rel="manifest" href="manifest.json">
+<title>강릉 바다낚시 물때</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0a1628;--bg2:#0d2545;--bg3:#112038;
+  --accent:#00b4d8;--accent2:#48cae4;
+  --gold:#ffd166;--green:#06d6a0;--red:#ef476f;--orange:#f4a261;
+  --text:#e8f4ff;--dim:#6b8fa8;--dim2:#8aaec5;
+  --card:rgba(255,255,255,0.04);--border:rgba(0,180,216,0.15);
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bot:env(safe-area-inset-bottom,0px);
+}
+html,body{height:100%;overflow:hidden}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:-apple-system,'Malgun Gothic','Segoe UI',sans-serif;
+  display:flex;flex-direction:column;
+}
+
+/* ── 앱 쉘 ── */
+.app-header{
+  flex-shrink:0;
+  background:linear-gradient(180deg,rgba(13,37,69,0.98),rgba(10,22,40,0.95));
+  backdrop-filter:blur(20px);
+  padding:calc(var(--safe-top) + 12px) 16px 12px;
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+}
+.header-left h1{font-size:1.1rem;font-weight:700;color:var(--accent2);letter-spacing:.5px}
+.header-left .sub{font-size:.72rem;color:var(--dim);margin-top:1px}
+.header-right{display:flex;align-items:center;gap:10px}
+.clock{font-size:.78rem;color:var(--accent);font-variant-numeric:tabular-nums}
+.api-btn-icon{
+  width:32px;height:32px;border-radius:50%;border:1px solid var(--border);
+  background:var(--card);display:flex;align-items:center;justify-content:center;
+  font-size:1rem;cursor:pointer;
+}
+
+/* ── 상태 도트 ── */
+.status-bar{
+  flex-shrink:0;padding:5px 16px;
+  display:flex;align-items:center;gap:6px;
+  background:var(--bg);border-bottom:1px solid rgba(255,255,255,0.04);
+  font-size:.72rem;color:var(--dim);
+}
+.status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+.dot-live{background:var(--green)}
+.dot-partial{background:var(--accent)}
+.dot-demo{background:var(--gold)}
+
+/* ── 스크롤 콘텐츠 영역 ── */
+.app-body{
+  flex:1;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;
+  scroll-behavior:smooth;
+}
+.page{display:none;padding:0 0 calc(var(--safe-bot) + 70px)}
+.page.active{display:block}
+
+/* ── 하단 탭 바 ── */
+.tab-bar{
+  flex-shrink:0;position:fixed;bottom:0;left:0;right:0;
+  background:rgba(10,22,40,0.96);backdrop-filter:blur(20px);
+  border-top:1px solid var(--border);
+  display:flex;
+  padding-bottom:var(--safe-bot);
+  z-index:50;
+}
+.tab-item{
+  flex:1;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:3px;padding:10px 4px;
+  cursor:pointer;border:none;background:none;color:var(--dim);
+  font-size:.65rem;letter-spacing:.2px;transition:color .2s;
+}
+.tab-item .ti{font-size:1.35rem;transition:transform .2s}
+.tab-item.active{color:var(--accent2)}
+.tab-item.active .ti{transform:translateY(-2px)}
+
+/* ── 포인트 스크롤 ── */
+.spot-rail{
+  display:flex;gap:8px;overflow-x:auto;padding:12px 16px;
+  scrollbar-width:none;
+}
+.spot-rail::-webkit-scrollbar{display:none}
+.spot-chip{
+  flex-shrink:0;padding:7px 14px;border-radius:20px;
+  border:1px solid var(--border);background:var(--card);
+  color:var(--dim2);font-size:.82rem;cursor:pointer;
+  white-space:nowrap;transition:all .2s;
+}
+.spot-chip.active{
+  background:rgba(0,180,216,0.18);border-color:var(--accent2);
+  color:var(--accent2);font-weight:600;
+}
+
+/* ── 카드 공통 ── */
+.card{
+  margin:0 16px 12px;border-radius:16px;
+  background:var(--card);border:1px solid var(--border);
+  overflow:hidden;
+}
+.card-title{
+  font-size:.72rem;font-weight:600;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.8px;
+  padding:14px 16px 0;
+}
+
+/* ── 오늘 헤더 카드 ── */
+.today-hero{
+  margin:12px 16px;border-radius:20px;overflow:hidden;
+  background:linear-gradient(135deg,rgba(0,180,216,.12),rgba(17,32,56,.8));
+  border:1px solid rgba(0,180,216,.25);padding:20px;
+}
+.hero-top{display:flex;justify-content:space-between;align-items:flex-start}
+.hero-date{font-size:.78rem;color:var(--dim);margin-bottom:6px}
+.hero-multtae{font-size:2.8rem;font-weight:800;color:var(--gold);line-height:1}
+.hero-multtae-name{font-size:.8rem;color:var(--dim2);margin-top:4px}
+.hero-score{text-align:center}
+.score-ring{
+  width:60px;height:60px;border-radius:50%;
+  border:3px solid;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+}
+.score-ring .sv{font-size:1.2rem;font-weight:800}
+.score-ring .sl{font-size:.58rem;margin-top:1px}
+.s-good{border-color:var(--green);color:var(--green)}
+.s-mid{border-color:var(--gold);color:var(--gold)}
+.s-bad{border-color:var(--red);color:var(--red)}
+
+/* ── 날씨 그리드 ── */
+.wx-grid{
+  display:grid;grid-template-columns:repeat(4,1fr);
+  gap:8px;padding:12px 16px 16px;
+}
+.wx-cell{
+  background:rgba(0,0,0,.2);border-radius:12px;
+  padding:10px 6px;text-align:center;
+}
+.wx-icon{font-size:1.3rem}
+.wx-val{font-size:.9rem;font-weight:700;color:var(--accent2);margin-top:4px}
+.wx-lbl{font-size:.62rem;color:var(--dim);margin-top:2px}
+
+/* ── 조석 타임라인 ── */
+.tide-row{
+  display:flex;gap:8px;padding:0 16px 16px;overflow-x:auto;
+  scrollbar-width:none;
+}
+.tide-row::-webkit-scrollbar{display:none}
+.tide-pill{
+  flex-shrink:0;padding:10px 14px;border-radius:12px;
+  background:rgba(0,0,0,.25);text-align:center;min-width:70px;
+  border-left:3px solid;
+}
+.tide-pill.high{border-color:var(--accent)}
+.tide-pill.low{border-color:rgba(0,180,216,.3)}
+.tide-pill .tp{font-size:.68rem;color:var(--dim)}
+.tide-pill .tt{font-size:.95rem;font-weight:700;margin:3px 0}
+.tide-pill .th{font-size:.72rem;color:var(--accent2)}
+
+/* ── 낚시 추천 시간 ── */
+.fish-slot{
+  margin:0 16px 10px;border-radius:14px;
+  border:1px solid var(--border);background:rgba(0,0,0,.2);
+  overflow:hidden;
+}
+.fish-slot.now{border-color:var(--green);background:rgba(6,214,160,.08)}
+.fish-slot.past{opacity:.35}
+.fish-slot-head{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;
+}
+.slot-time{font-size:1rem;font-weight:700;flex:1}
+.slot-score{text-align:right}
+.slot-score .ss{font-size:1.1rem;font-weight:800}
+.slot-score .sl{font-size:.65rem}
+.now-badge{
+  font-size:.65rem;background:var(--green);color:#000;
+  padding:2px 8px;border-radius:6px;font-weight:700;margin-left:6px;
+  vertical-align:middle;
+}
+.fish-slot-reasons{
+  padding:0 16px 14px;display:flex;flex-direction:column;gap:5px;
+}
+.reason-row{font-size:.76rem;color:var(--dim2);line-height:1.5}
+
+/* ── 차트 ── */
+.chart-wrap{padding:14px 16px 16px}
+.chart-legend{
+  display:flex;gap:14px;font-size:.72rem;color:var(--dim);margin-bottom:10px;flex-wrap:wrap;
+}
+.chart-legend span{display:flex;align-items:center;gap:4px}
+
+/* ── 7일 예보 카드 ── */
+.week-card{
+  margin:0 16px 10px;border-radius:14px;
+  border:1px solid var(--border);background:var(--card);
+  overflow:hidden;cursor:pointer;
+}
+.week-card.today{border-color:rgba(255,209,102,.4);background:rgba(255,209,102,.04)}
+.week-head{display:flex;align-items:center;gap:10px;padding:14px 16px}
+.week-day{font-size:.95rem;font-weight:700;min-width:40px}
+.week-date{font-size:.75rem;color:var(--dim)}
+.week-multtae{
+  margin-left:auto;font-size:.75rem;font-weight:600;
+  padding:3px 10px;border-radius:10px;
+  background:rgba(255,209,102,.15);color:var(--gold);
+  border:1px solid rgba(255,209,102,.3);white-space:nowrap;
+}
+.week-score{font-size:.85rem;font-weight:700;margin-left:8px}
+.week-stats{
+  display:flex;gap:14px;padding:0 16px 12px;flex-wrap:wrap;
+}
+.week-stat{font-size:.78rem;color:var(--dim)}
+.week-stat b{color:var(--text)}
+.week-tides{display:flex;gap:6px;padding:0 16px 12px;flex-wrap:wrap}
+.week-tide-tag{
+  font-size:.72rem;padding:3px 8px;border-radius:8px;
+  background:rgba(0,0,0,.3);
+}
+.week-tide-tag.h{color:var(--accent2)}
+.week-tide-tag.l{color:var(--dim)}
+.week-detail{
+  padding:0 16px 14px;border-top:1px solid rgba(255,255,255,.05);
+  display:none;
+}
+.week-detail.open{display:block}
+.week-detail-row{font-size:.78rem;color:var(--dim2);padding:4px 0}
+.data-badge{
+  font-size:.65rem;padding:2px 6px;border-radius:5px;
+  margin-left:6px;
+}
+.badge-live{background:rgba(6,214,160,.15);color:var(--green)}
+.badge-mid{background:rgba(0,180,216,.12);color:var(--accent)}
+.badge-sim{background:rgba(255,255,255,.06);color:var(--dim)}
+
+/* ── 물때 가이드 ── */
+.guide-wheel{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  gap:6px;padding:14px 16px;
+}
+.wheel-cell{
+  text-align:center;padding:8px 4px;border-radius:10px;
+  border:1px solid var(--border);
+}
+.wheel-cell .wn{font-size:1.05rem;font-weight:700}
+.wheel-cell .wl{font-size:.62rem;color:var(--dim);margin-top:1px}
+.wc-great{background:rgba(6,214,160,.12);border-color:rgba(6,214,160,.4)}
+.wc-good{background:rgba(0,180,216,.1);border-color:rgba(0,180,216,.35)}
+.wc-mid{background:rgba(255,209,102,.1);border-color:rgba(255,209,102,.3)}
+.wc-bad{background:rgba(239,71,111,.08);border-color:rgba(239,71,111,.25)}
+.guide-item{
+  margin:0 16px 10px;border-radius:12px;
+  border:1px solid var(--border);background:var(--card);padding:14px 16px;
+}
+.guide-item h4{font-size:.9rem;font-weight:600;margin-bottom:6px}
+.guide-item p{font-size:.8rem;color:var(--dim2);line-height:1.65}
+
+/* ── 어종 카드 ── */
+.fish-grid{
+  display:grid;grid-template-columns:repeat(2,1fr);
+  gap:10px;padding:12px 16px;
+}
+.fish-card{
+  border-radius:14px;border:1px solid var(--border);
+  background:var(--card);padding:14px 12px;
+  text-align:center;cursor:pointer;transition:all .2s;
+  -webkit-user-select:none;user-select:none;
+}
+.fish-card:active{transform:scale(.97);background:rgba(0,180,216,.08)}
+.fish-emoji{font-size:2.2rem}
+.fish-name{font-size:.9rem;font-weight:700;margin-top:6px}
+.fish-season{font-size:.68rem;color:var(--dim);margin-top:2px}
+.fish-badge{
+  font-size:.68rem;padding:3px 8px;border-radius:8px;
+  display:inline-block;margin-top:6px;
+}
+.fb-on{background:rgba(6,214,160,.15);color:var(--green)}
+.fb-off{background:rgba(255,255,255,.06);color:var(--dim)}
+.fish-hint{font-size:.65rem;color:var(--dim);margin-top:5px}
+
+/* ── 포인트 정보 ── */
+.spot-info{
+  margin:0 16px 12px;border-radius:14px;
+  border:1px solid var(--border);background:var(--card);
+  padding:14px 16px;
+}
+.spot-info-head{display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+.spot-icon{font-size:2rem}
+.spot-name{font-size:1rem;font-weight:700;color:var(--accent2)}
+.spot-desc{font-size:.78rem;color:var(--dim2);margin-top:3px;line-height:1.55}
+.spot-tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.spot-tag{
+  font-size:.7rem;padding:3px 9px;border-radius:8px;
+  background:rgba(0,180,216,.1);border:1px solid rgba(0,180,216,.25);color:var(--accent2);
+}
+.spot-tag.fish{background:rgba(6,214,160,.08);border-color:rgba(6,214,160,.25);color:var(--green)}
+.spot-tag.warn{background:rgba(244,162,97,.08);border-color:rgba(244,162,97,.25);color:var(--orange)}
+.spot-accuracy{font-size:.72rem;color:var(--dim);margin-top:8px}
+.spot-tip{
+  margin-top:10px;padding:8px 10px;border-radius:8px;
+  background:rgba(0,0,0,.2);border-left:2px solid var(--accent);
+  font-size:.76rem;color:var(--dim2);line-height:1.55;
+}
+
+/* ── 채비 모달 ── */
+.modal-bg{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.75);z-index:200;
+  align-items:flex-end;justify-content:center;
+}
+.modal-bg.open{display:flex}
+.modal-sheet{
+  background:var(--bg2);border-radius:20px 20px 0 0;
+  width:100%;max-height:85vh;overflow-y:auto;
+  padding:0 0 calc(var(--safe-bot) + 16px);
+  animation:slideUp .25s ease;
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.modal-handle{
+  width:36px;height:4px;border-radius:2px;
+  background:rgba(255,255,255,.2);margin:12px auto 16px;
+}
+.modal-head{
+  display:flex;justify-content:space-between;align-items:center;
+  padding:0 20px 14px;border-bottom:1px solid var(--border);
+}
+.modal-head h3{font-size:1rem;font-weight:700}
+.modal-close{
+  background:none;border:none;color:var(--dim);
+  font-size:1.3rem;cursor:pointer;padding:4px;
+}
+.modal-body{padding:16px 20px}
+.rig-item{
+  border-radius:12px;border:1px solid var(--border);
+  background:rgba(0,0,0,.2);margin-bottom:8px;overflow:hidden;
+}
+.rig-item.disabled{opacity:.38}
+.rig-head{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;
+}
+.rig-icon{font-size:1.1rem}
+.rig-name{font-size:.9rem;font-weight:600;flex:1}
+.rig-badge{
+  font-size:.68rem;padding:2px 9px;border-radius:6px;
+  font-weight:600;
+}
+.rb-ok{background:rgba(6,214,160,.2);color:var(--green)}
+.rb-no{background:rgba(239,71,111,.15);color:var(--red)}
+.rig-detail{
+  padding:0 14px 12px;font-size:.78rem;
+  color:var(--dim2);line-height:1.65;
+  border-top:1px solid rgba(255,255,255,.05);
+  padding-top:8px;
+}
+
+/* ── API 설정 모달 ── */
+.api-sheet{
+  background:var(--bg2);border-radius:20px 20px 0 0;
+  width:100%;max-height:90vh;overflow-y:auto;
+  padding:0 0 calc(var(--safe-bot) + 16px);
+  animation:slideUp .25s ease;
+}
+.api-step{
+  background:rgba(0,0,0,.25);border-radius:10px;
+  padding:10px 14px;margin-bottom:8px;font-size:.8rem;line-height:1.6;
+}
+.api-step b{color:var(--accent2)}
+.api-input{
+  width:100%;padding:11px 14px;border-radius:10px;
+  border:1px solid var(--border);background:rgba(0,0,0,.3);
+  color:var(--text);font-size:.85rem;margin-bottom:8px;outline:none;
+}
+.api-input:focus{border-color:var(--accent)}
+.api-input::placeholder{color:var(--dim)}
+.btn-save{
+  width:100%;padding:14px;border-radius:12px;border:none;
+  background:var(--accent);color:#fff;font-size:.95rem;
+  font-weight:700;cursor:pointer;margin-top:4px;
+}
+
+/* ── 섹션 타이틀 ── */
+.sec{
+  font-size:.7rem;font-weight:600;color:var(--dim);
+  text-transform:uppercase;letter-spacing:.8px;
+  padding:18px 16px 8px;
+}
+
+/* ── 스크롤바 숨김 ── */
+.app-body::-webkit-scrollbar{display:none}
+
+/* ── 로딩 ── */
+.loading{
+  text-align:center;padding:40px 20px;color:var(--dim);font-size:.85rem;
+}
+.spin{
+  display:inline-block;width:20px;height:20px;
+  border:2px solid rgba(0,180,216,.3);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;
+  vertical-align:middle;margin-right:8px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+
+<!-- 앱 헤더 -->
+<div class="app-header">
+  <div class="header-left">
+    <h1>🎣 강릉 바다낚시 물때</h1>
+    <div class="sub">동해안 · 주문진~금진</div>
+  </div>
+  <div class="header-right">
+    <div class="clock" id="clock">00:00:00</div>
+    <div class="api-btn-icon" onclick="openApiModal()">⚙️</div>
+  </div>
+</div>
+
+<!-- API 상태 바 -->
+<div class="status-bar" id="statusBar">
+  <div class="status-dot dot-demo" id="statusDot"></div>
+  <span id="statusText">시뮬레이션 데이터 — API 키 설정 필요</span>
+</div>
+
+<!-- 스크롤 콘텐츠 -->
+<div class="app-body">
+
+  <!-- 오늘 페이지 -->
+  <div class="page active" id="page-today">
+    <div class="spot-rail" id="spotRail"></div>
+    <div class="spot-info" id="spotInfo"></div>
+    <div id="todayHero"><div class="loading"><span class="spin"></span>불러오는 중...</div></div>
+    <div class="sec">🎣 낚시 추천 시간</div>
+    <div id="fishTimes"></div>
+    <div class="sec">📈 조석 그래프</div>
+    <div class="card" style="margin:0 16px 12px;">
+      <div class="chart-wrap">
+        <div class="chart-legend">
+          <span><span style="display:inline-block;width:12px;height:3px;background:var(--accent);border-radius:2px"></span> 수위</span>
+          <span><span style="display:inline-block;width:12px;height:8px;background:rgba(6,214,160,.3);border-radius:2px"></span> 낚시 추천</span>
+          <span style="color:rgba(255,100,100,.8)">┆ 현재</span>
+        </div>
+        <canvas id="tideChart" height="130"></canvas>
+      </div>
+    </div>
+    <div class="sec">🌤 기상 조건</div>
+    <div id="wxAnalysis"></div>
+  </div>
+
+  <!-- 7일 예보 페이지 -->
+  <div class="page" id="page-week">
+    <div class="sec">📅 7일 물때 · 날씨 예보</div>
+    <div id="weekGrid"><div class="loading"><span class="spin"></span>불러오는 중...</div></div>
+  </div>
+
+  <!-- 물때 가이드 페이지 -->
+  <div class="page" id="page-guide">
+    <div class="sec">📊 물때별 낚시 적합도</div>
+    <div class="guide-wheel" id="guideWheel"></div>
+    <div class="sec">📖 물때 기초 지식</div>
+    <div id="guideItems"></div>
+  </div>
+
+  <!-- 어종 페이지 -->
+  <div class="page" id="page-fish">
+    <div class="sec" id="fishSecTitle">이달의 방파제 · 내항 어종</div>
+    <div class="fish-grid" id="fishGrid"></div>
+  </div>
+
+</div>
+
+<!-- 하단 탭 바 -->
+<div class="tab-bar">
+  <button class="tab-item active" onclick="switchPage('today',this)">
+    <span class="ti">🏠</span><span>오늘</span>
+  </button>
+  <button class="tab-item" onclick="switchPage('week',this)">
+    <span class="ti">📅</span><span>7일</span>
+  </button>
+  <button class="tab-item" onclick="switchPage('guide',this)">
+    <span class="ti">📖</span><span>물때</span>
+  </button>
+  <button class="tab-item" onclick="switchPage('fish',this)">
+    <span class="ti">🐟</span><span>어종</span>
+  </button>
+</div>
+
+<!-- 채비 모달 -->
+<div class="modal-bg" id="fishModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <h3 id="fishModalTitle">채비 가이드</h3>
+      <button class="modal-close" onclick="closeFishModal()">✕</button>
+    </div>
+    <div class="modal-body" id="fishModalBody"></div>
+  </div>
+</div>
+
+<!-- API 설정 모달 -->
+<div class="modal-bg" id="apiModal">
+  <div class="api-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-head">
+      <h3>⚙️ API 키 설정</h3>
+      <button class="modal-close" onclick="closeApiModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="api-step"><b>① 조석예보</b> — 국립해양조사원_조석예보(고,저조)</div>
+      <input class="api-input" id="iKhoa" placeholder="국립해양조사원 인증키 — 조석예보">
+      <div class="api-step"><b>② 수온관측</b> — 국립해양조사원_조위관측소 실측 수온</div>
+      <input class="api-input" id="iTemp" placeholder="국립해양조사원 인증키 — 수온관측">
+      <div class="api-step"><b>③ 단기예보</b> — 기상청_단기예보 조회서비스 (1~3일)</div>
+      <input class="api-input" id="iKma" placeholder="기상청 인증키 — 단기예보">
+      <div class="api-step"><b>④ 중기예보</b> — 기상청_중기예보 조회서비스 (4~7일)<br><span style="color:var(--dim);font-size:.75rem">③과 같은 키면 똑같이 입력</span></div>
+      <input class="api-input" id="iMid" placeholder="기상청 인증키 — 중기예보">
+      <button class="btn-save" onclick="saveKeys()">저장 후 데이터 불러오기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// 설정
+// ═══════════════════════════════════════════
+const KMA_NX = 92, KMA_NY = 131;
+const TODAY  = new Date();
+const PROXY  = 'https://api.allorigins.win/get?url=';
+
+let KEYS = {
+  khoa: localStorage.getItem('khoa_key')||'',
+  temp: localStorage.getItem('temp_key')||'',
+  kma:  localStorage.getItem('kma_key') ||'',
+  mid:  localStorage.getItem('mid_key') ||''
+};
+
+// ═══════════════════════════════════════════
+// 포인트 데이터
+// ═══════════════════════════════════════════
+const SPOTS = [
+  { id:'jumunjin', name:'주문진항',  icon:'🏗️', station:'DT_0005', accuracy:'🟢 관측소 위치 — 가장 정확',
+    desc:'강릉 최대 항구. 외항 방파제·내항 테트라포드 접근 가능.',
+    type:['방파제','테트라포드','선상'], fish:['고등어','볼락','쥐노래미','오징어','방어'],
+    method:['루어','에기','원투','찌낚시'], warn:[], access:'주차 편리 · 화장실 있음',
+    tip:'외항 방파제 끝 포인트가 특히 좋음. 야간 오징어낚시 명소.' },
+  { id:'sacheon', name:'사천진리', icon:'🪨', station:'DT_0005', accuracy:'🟢 주문진 약 5km — 매우 정확',
+    desc:'강릉 북쪽 갯바위 포인트. 수중여 발달해 볼락·쥐노래미 다양.',
+    type:['갯바위','모래사장'], fish:['볼락','쥐노래미','임연수어','가자미'],
+    method:['루어','웜낚시','원투'], warn:['파도 높을 때 갯바위 위험'], access:'주차 제한',
+    tip:'수중여가 많아 밑걸림 주의. 썰물 때 갯바위 진입 추천.' },
+  { id:'anmok', name:'안목해변', icon:'☕', station:'DT_0005', accuracy:'🟡 주문진 약 15km — 대체로 정확',
+    desc:'강릉항 북쪽 카페거리 옆 방파제. 접근성 최고, 초보자에게 적합.',
+    type:['방파제','모래사장'], fish:['고등어','전갱이','가자미','볼락'],
+    method:['루어','원투','찌낚시'], warn:[], access:'주차 편리 · 카페 다수',
+    tip:'카페거리 옆이라 편의시설 최고. 모래사장 원투로 가자미 공략.' },
+  { id:'anin', name:'안인항',  icon:'⚓', station:'DT_0005', accuracy:'🟡 주문진 약 20km — 대체로 정확',
+    desc:'강릉 남쪽 소규모 어항. 조용하고 한적해 평일 낚시객 선호.',
+    type:['방파제','갯바위'], fish:['볼락','쥐노래미','가자미','우럭'],
+    method:['루어','웜낚시','원투'], warn:[], access:'주차 가능',
+    tip:'관광객 적어 조용. 방파제 내측 웜낚시로 볼락·쥐노래미.' },
+  { id:'simgok', name:'심곡항',  icon:'🏞️', station:'DT_0006', accuracy:'🟢 묵호 약 15km — 대체로 정확',
+    desc:'해안단구 절경 속 소규모 항. 수심 깊고 청정 수역.',
+    type:['방파제','갯바위'], fish:['우럭','볼락','쥐노래미','임연수어'],
+    method:['루어','웜낚시','지깅'], warn:['도로 좁음 · 주차 어려움'], access:'주차 협소',
+    tip:'수심 깊어 대형어 기대. 바다부채길 트레킹 후 낚시 코스 추천.' },
+  { id:'geumjin', name:'금진항',  icon:'🌊', station:'DT_0006', accuracy:'🟢 묵호 약 10km — 대체로 정확',
+    desc:'정동진 인근 소규모 어항. 청정 해역, 붐비지 않아 여유로운 낚시.',
+    type:['방파제','갯바위'], fish:['볼락','가자미','쥐노래미','우럭'],
+    method:['루어','원투','웜낚시'], warn:[], access:'주차 가능 · 정동진 인접',
+    tip:'정동진역 근처라 기차 낚시 여행으로 인기. 새벽 일출+낚시 추천.' },
+];
+let curSpot = SPOTS[0];
+
+// ═══════════════════════════════════════════
+// 어종 데이터
+// ═══════════════════════════════════════════
+const FISH_DATA = [
+  { emoji:'🐡', name:'볼락', season:'연중', months:[1,2,3,4,5,6,7,8,9,10,11,12],
+    desc:'방파제·테트라포드·내항 어디서나. 야간에 더 잘 낚임.',
+    rigs:{ 찌낚시:{ok:true,d:'막대찌 또는 구멍찌 0~B호. 목줄 1~1.5호 30cm. 볼락바늘 6~8호. 갯지렁이·크릴.'}, 루어낚시:{ok:true,d:'1.5~2인치 웜(핑크·흰색·야광). 지그헤드 1~3g. 테트라포드 틈새·방파제 벽면.'}, 민장대:{ok:true,d:'3~4m 민장대. 목줄 1호. 볼락바늘 6호. 갯지렁이. 발밑 수직으로 내림.'}, 구멍치기:{ok:true,d:'테트라포드 구멍에 수직 투입. 볼락바늘+갯지렁이.'}, 원투낚시:{ok:false,d:'볼락은 가까운 구조물 주변이라 근거리 공략이 유리.'} }},
+  { emoji:'🐠', name:'쥐노래미', season:'연중', months:[1,2,3,4,5,6,7,8,9,10,11,12],
+    desc:'방파제 바닥·테트라포드 틈새 상주. 초보자도 잘 낚음.',
+    rigs:{ 찌낚시:{ok:true,d:'구멍찌 B~2B호. 목줄 2호. 감성돔바늘 5~6호. 갯지렁이·오징어살.'}, 루어낚시:{ok:true,d:'2~3인치 웜. 지그헤드 3~5g. 바닥을 천천히 끌기.'}, 민장대:{ok:true,d:'4~5m 민장대. 목줄 1.5~2호. 감성돔바늘 5호. 갯지렁이. 바닥 가까이.'}, 구멍치기:{ok:true,d:'테트라포드 구멍 수직 투입. 바닥까지 내린 후 들었다 놓기.'}, 원투낚시:{ok:true,d:'봉돌 15~20호. 2단 채비. 목줄 2호. 감성돔 5호. 갯지렁이·오징어.'} }},
+  { emoji:'🐟', name:'광어', season:'4~11월', months:[4,5,6,7,8,9,10,11],
+    desc:'내항 모래바닥·방파제 인근. 루어에 반응 좋고 대형 개체도.',
+    rigs:{ 찌낚시:{ok:false,d:'바닥층 공략이 기본이라 찌낚시보다 다른 방식이 유리.'}, 루어낚시:{ok:true,d:'5~7인치 웜 또는 미노우. 지그헤드 10~20g. 바닥에서 리프트&폴.'}, 민장대:{ok:false,d:'광어 크기와 수심 때문에 민장대로는 힘듦.'}, 구멍치기:{ok:false,d:'모래바닥 어종이라 구멍치기와 맞지 않음.'}, 원투낚시:{ok:true,d:'봉돌 20~30호. 2단 채비. 목줄 3~4호. 광어바늘 12~14호. 살아있는 전갱이·고등어새끼.'} }},
+  { emoji:'🐟', name:'우럭', season:'연중', months:[1,2,3,4,5,6,7,8,9,10,11,12],
+    desc:'방파제·테트라포드·암초 서식. 야간 활성 높음.',
+    rigs:{ 찌낚시:{ok:true,d:'구멍찌 B~2B호. 목줄 2~3호. 우럭바늘 8~10호. 오징어살·새우.'}, 루어낚시:{ok:true,d:'3~4인치 웜(검정·보라·흰색). 지그헤드 5~10g. 바닥 근처 느린 리트리브.'}, 민장대:{ok:false,d:'수심 있는 구조물 주변이라 거리가 짧음.'}, 구멍치기:{ok:true,d:'테트라포드 큰 구멍에 채비. 목줄 3호. 우럭바늘 10호+오징어살. 바닥 30cm 위 대기.'}, 원투낚시:{ok:true,d:'봉돌 15~25호. 목줄 3호. 우럭바늘 10~12호. 오징어살·갯지렁이.'} }},
+  { emoji:'🐟', name:'가자미', season:'연중', months:[1,2,3,4,5,6,7,8,9,10,11,12],
+    desc:'모래바닥 어종. 방파제 인근 모래사장·내항 바닥.',
+    rigs:{ 찌낚시:{ok:false,d:'바닥 어종이라 찌낚시에 부적합.'}, 루어낚시:{ok:false,d:'생미끼 반응이 훨씬 좋음.'}, 민장대:{ok:false,d:'원거리 모래바닥 공략 필요.'}, 구멍치기:{ok:false,d:'모래바닥 어종.'}, 원투낚시:{ok:true,d:'봉돌 20~30호. 2~3단 채비. 목줄 2호. 가자미바늘 9~11호. 갯지렁이(청충) 길게 끼우기.'} }},
+  { emoji:'🐟', name:'고등어', season:'5~10월', months:[5,6,7,8,9,10],
+    desc:'회유성 어종. 떼로 다녀 한번 걸리면 연속 조과.',
+    rigs:{ 찌낚시:{ok:true,d:'막대찌 또는 구멍찌 B호. 목줄 1.5~2호. 고등어바늘 8~10호. 크릴·사비끼채비 추천.'}, 루어낚시:{ok:true,d:'20~30g 메탈지그 빠른 리트리브. 표층~중층. 사비끼+지그 조합도 효과적.'}, 민장대:{ok:false,d:'중층 회유어라 던질 수 있는 채비가 유리.'}, 구멍치기:{ok:false,d:'회유어종이라 구멍치기와 맞지 않음.'}, 원투낚시:{ok:false,d:'중층 공략이 유리.'} }},
+  { emoji:'🦑', name:'오징어', season:'7~11월', months:[7,8,9,10,11],
+    desc:'야간 집어등에 모이는 회유성. 가족 낚시로 최고.',
+    rigs:{ 찌낚시:{ok:false,d:'에기(인조미끼) 낚시가 기본.'}, 루어낚시:{ok:true,d:'에기 2.5~3.5호. 야광 또는 적색계열. 집어등 아래 캐스팅 후 침강시키며 저킹.'}, 민장대:{ok:false,d:'원거리 캐스팅과 에기액션 필요.'}, 구멍치기:{ok:false,d:'구멍치기 대상어가 아님.'}, 원투낚시:{ok:false,d:'에기낚시가 기본.'} }},
+  { emoji:'🦑', name:'무늬오징어', season:'4~6월, 9~11월', months:[4,5,6,9,10,11],
+    desc:'에깅의 꽃. 살오징어보다 크고 힘이 세 손맛 최고.',
+    rigs:{ 찌낚시:{ok:false,d:'에기낚시 전용.'}, 루어낚시:{ok:true,d:'에기 3~3.5호. 튜닝에기(핑크·오렌지·블루). 원거리 캐스팅 후 2단 저크+폴 반복.'}, 민장대:{ok:false,d:'에기 조작이 필요해 부적합.'}, 구멍치기:{ok:false,d:'구멍치기 대상어 아님.'}, 원투낚시:{ok:false,d:'에기낚시가 전용.'} }},
+  { emoji:'🐟', name:'학꽁치', season:'3~5월', months:[3,4,5],
+    desc:'봄 동해 대표. 떼낚시로 가족이 함께 즐기기 최고.',
+    rigs:{ 찌낚시:{ok:true,d:'슬림 막대찌. 목줄 0.6~1호 극세. 학꽁치바늘 3~5호. 크릴 2~3등분. 수심 30~50cm로 얕게.'}, 루어낚시:{ok:false,d:'생미끼 반응이 압도적.'}, 민장대:{ok:true,d:'4~5m 민장대. 목줄 1호. 학꽁치바늘. 크릴. 표층에서 흘리기.'}, 구멍치기:{ok:false,d:'표층 어종이라 해당 없음.'}, 원투낚시:{ok:false,d:'표층 가까이 낚아야 해서 부적합.'} }},
+  { emoji:'🐟', name:'임연수어', season:'4~6월', months:[4,5,6],
+    desc:'동해 봄 대표. 암초·방파제 주변. 큰 입으로 탁 무는 맛.',
+    rigs:{ 찌낚시:{ok:true,d:'구멍찌 B~2B호. 목줄 2호. 감성돔바늘 6~7호. 갯지렁이·크릴.'}, 루어낚시:{ok:true,d:'메탈지그 10~20g 빠른 지깅. 미노우 플러그. 방파제 외측 원거리.'}, 민장대:{ok:false,d:'원거리·중층 공략 필요.'}, 구멍치기:{ok:false,d:'중층·표층 공략 필요.'}, 원투낚시:{ok:true,d:'봉돌 15~20호. 목줄 2~3호. 감성돔바늘 6호. 갯지렁이.'} }},
+];
+
+// ═══════════════════════════════════════════
+// API
+// ═══════════════════════════════════════════
+async function fetchProxy(url) {
+  const r = await fetch(PROXY + encodeURIComponent(url));
+  return JSON.parse((await r.json()).contents);
+}
+function curStation(){ return curSpot.station || 'DT_0005'; }
+
+async function fetchTides(date) {
+  if (!KEYS.khoa) return null;
+  try {
+    const d = await fetchProxy(`https://www.khoa.go.kr/api/oceangrid/tideObsPreTab/search.do?ServiceKey=${KEYS.khoa}&ObsCode=${curStation()}&Date=${fmtD(date)}&ResultType=json`);
+    if (!d?.result?.data) return null;
+    return d.result.data.map(x=>({ isHigh:x.hl_code==='H', type:x.hl_code==='H'?'만조':'간조', time:x.hl_time, height:parseInt(x.hl_level) }));
+  } catch(e){ return null; }
+}
+async function fetchKmaWeather(date) {
+  if (!KEYS.kma) return null;
+  try {
+    const d = await fetchProxy(`https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst?serviceKey=${KEYS.kma}&numOfRows=300&pageNo=1&dataType=JSON&base_date=${fmtD(date)}&base_time=0500&nx=${KMA_NX}&ny=${KMA_NY}`);
+    const items = d?.response?.body?.items?.item;
+    if (!items) return null;
+    const get = c => items.find(i=>i.category===c)?.fcstValue ?? null;
+    const deg = parseFloat(get('VEC')||0);
+    const dirs = ['북','북북동','북동','동북동','동','동남동','남동','남남동','남','남남서','남서','서남서','서','서북서','북서','북북서'];
+    return { windDir:dirs[Math.round(deg/22.5)%16], windSpeed:parseFloat(get('WSD')||0).toFixed(1), waveH:parseFloat(get('WAV')||0).toFixed(1), sky:['','맑음','구름조금','구름많음','흐림'][parseInt(get('SKY')||1)], rain:parseInt(get('PTY')||0)>0, waterTemp:null };
+  } catch(e){ return null; }
+}
+async function fetchMidLand() {
+  if (!KEYS.mid) return null;
+  try {
+    const d = await fetchProxy(`https://apis.data.go.kr/1360000/MidFcstInfoService/getMidLandFcst?serviceKey=${KEYS.mid}&numOfRows=1&pageNo=1&dataType=JSON&regId=11D20401&tmFc=${fmtD(TODAY)}0600`);
+    const item = d?.response?.body?.items?.item?.[0];
+    if (!item) return null;
+    const r = {};
+    for (let i=4;i<=7;i++) r[i]={ sky:item[`wf${i}Am`]||item[`wf${i}`]||'정보없음', rain:Math.max(item[`rnSt${i}Am`]||0,item[`rnSt${i}Pm`]||0) };
+    return r;
+  } catch(e){ return null; }
+}
+async function fetchMidSea() {
+  if (!KEYS.mid) return null;
+  try {
+    const d = await fetchProxy(`https://apis.data.go.kr/1360000/MidFcstInfoService/getMidSeaFcst?serviceKey=${KEYS.mid}&numOfRows=1&pageNo=1&dataType=JSON&regId=12A20000&tmFc=${fmtD(TODAY)}0600`);
+    const item = d?.response?.body?.items?.item?.[0];
+    if (!item) return null;
+    const r = {};
+    for (let i=4;i<=7;i++){
+      const wh=item[`wh${i}AAm`]||item[`wh${i}A`]||'0.5~1.0';
+      const p=String(wh).split('~').map(parseFloat);
+      r[i]={ waveH:p.length===2?((p[0]+p[1])/2).toFixed(1):parseFloat(wh).toFixed(1) };
+    }
+    return r;
+  } catch(e){ return null; }
+}
+async function fetchWaterTemp() {
+  if (!KEYS.temp) return null;
+  try {
+    const d = await fetchProxy(`https://www.khoa.go.kr/api/oceangrid/tideObsRecent/search.do?ServiceKey=${KEYS.temp}&ObsCode=${curStation()}&ResultType=json`);
+    return d?.result?.data?.[0]?.water_temp ?? null;
+  } catch(e){ return null; }
+}
+
+// ═══════════════════════════════════════════
+// 시뮬레이션
+// ═══════════════════════════════════════════
+function getLunarDay(d){ const REF=new Date(2000,0,6); return Math.floor(((((d-REF)/(864e5))%29.5)+29.5)%29.5)+1; }
+function getMulttaeNum(d){ const ld=getLunarDay(d); return ld<=15?ld:ld-15; }
+function getMulttaeName(n){ return {1:'한물(사리)',2:'두물',3:'세물',4:'네물',5:'다섯물',6:'여섯물',7:'일곱물(조금)',8:'여덟물(조금)',9:'아홉물',10:'열물',11:'열한물',12:'열두물',13:'열세물',14:'열네물',15:'열다섯물(사리)'}[n]||`${n}물`; }
+function fishingScore(n){ if([4,5,6,11,12,13].includes(n))return{s:90,l:'최상',c:'s-good'}; if([3,7,10,14].includes(n))return{s:70,l:'좋음',c:'s-mid'}; if([2,8,9,15].includes(n))return{s:50,l:'보통',c:'s-mid'}; return{s:30,l:'나쁨',c:'s-bad'}; }
+function simTides(date){ const mn=getMulttaeNum(date),base=(6+mn*.8)%24,range=20+mn*1.5,t=[]; for(let i=0;i<4;i++){const h=(base+i*6.2)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60),isH=i%2===0;t.push({isHigh:isH,type:isH?'만조':'간조',time:`${p2(hh)}:${p2(mm)}`,height:isH?range:Math.round(range*.3)});} return t.sort((a,b)=>a.time.localeCompare(b.time)); }
+function simWx(date){ const s=date.getFullYear()*10000+(date.getMonth()+1)*100+date.getDate();const r=v=>{let x=Math.sin(v*9301+49297)*233280;return x-Math.floor(x)};const dirs=['북','북동','동','남동','남','남서','서','북서'];return{windDir:dirs[Math.floor(r(s)*8)],windSpeed:(1.5+r(s+1)*6).toFixed(1),waveH:(.3+r(s+2)*1.5).toFixed(1),waterTemp:(14+r(s+3)*6).toFixed(1),sky:['맑음','구름조금','흐림','흐림'][Math.floor(r(s+5)*4)],rain:false}; }
+
+// ═══════════════════════════════════════════
+// 캐시 & 데이터 로드
+// ═══════════════════════════════════════════
+let cache = { tides:{}, wx:{}, wtemp:null };
+async function loadDay(date){
+  const key=fmtD(date);
+  if(!cache.tides[key]){
+    const[at,aw,wt]=await Promise.all([fetchTides(date),fetchKmaWeather(date),cache.wtemp===null?fetchWaterTemp():Promise.resolve(cache.wtemp)]);
+    if(wt!==null)cache.wtemp=wt;
+    const sw=simWx(date);
+    cache.tides[key]=at||simTides(date);
+    cache.wx[key]=aw?{...aw,waterTemp:cache.wtemp??sw.waterTemp,_live:true}:{...sw,_live:false};
+  }
+  return{tides:cache.tides[key],wx:cache.wx[key]};
+}
+
+// ═══════════════════════════════════════════
+// 낚시 추천 시간
+// ═══════════════════════════════════════════
+const SUN=[{r:7.6,s:17.5},{r:7.2,s:18.1},{r:6.4,s:18.5},{r:5.6,s:19.0},{r:5.1,s:19.5},{r:5.1,s:19.8},{r:5.3,s:19.7},{r:5.7,s:19.2},{r:6.1,s:18.4},{r:6.5,s:17.6},{r:7.0,s:17.1},{r:7.5,s:17.2}];
+function getSun(d){ return SUN[d.getMonth()]; }
+
+function calcFishWindows(tides,wx){
+  const nowH=TODAY.getHours()+TODAY.getMinutes()/60;
+  const sun=getSun(TODAY);
+  const wv=parseFloat(wx?.waveH||.5),ws=parseFloat(wx?.windSpeed||2),wt=parseFloat(wx?.waterTemp||16);
+  const slots=[];
+
+  tides.forEach(t=>{
+    const[th,tm]=t.time.split(':').map(Number);
+    const c=th+tm/60, sv=((c-1.5)+24)%24, ev=(c+1.5)%24;
+    const reasons=[`${t.isHigh?'🔼 만조':'🔽 간조'} ${t.time} 전후 — 조류 변화로 어류 활성화`];
+    let score=60;
+    const inD=c>=sun.r-1&&c<=sun.r+1.5, inS=c>=sun.s-1&&c<=sun.s+1;
+    if(inD){score+=25;reasons.push(`🌅 일출(${Math.round(sun.r)}시) 시간대 겹침 — 새벽 먹이활동`);}
+    if(inS){score+=20;reasons.push(`🌇 일몰(${Math.round(sun.s)}시) 시간대 겹침 — 저녁 먹이활동`);}
+    if(wv<=.5){score+=10;reasons.push('🌊 파도 잔잠 — 좋은 바다 상태');}
+    else if(wv>1.5){score-=20;reasons.push('⚠️ 파고 높음 — 입질 감소 가능');}
+    if(ws>7){score-=15;reasons.push('⚠️ 강풍 — 채비 조작 어려움');}
+    if(wt>=17){score+=5;reasons.push('🌡️ 수온 양호 — 어류 활성 높음');}
+    else if(wt<12){score-=10;reasons.push('🌡️ 수온 낮음 — 어류 활성 저하');}
+    slots.push({sv,ev,score:Math.min(100,Math.max(10,score)),reasons,
+      tl:`${p2(Math.floor(sv))}:${p2(Math.round((sv%1)*60))} ~ ${p2(Math.floor(ev))}:${p2(Math.round((ev%1)*60))}`,
+      past:ev<nowH,type:'tide'});
+  });
+
+  const dS=sun.r-1,dE=sun.r+1,sS=sun.s-1,sE=sun.s+1;
+  if(!slots.some(sl=>!(sl.ev<dS||sl.sv>dE))){
+    let sc=70,rs=[`🌅 일출 ${sun.r.toFixed(1)}시 전후 — 동해 새벽 황금시간`];
+    if(wv<=.5){sc+=10;rs.push('🌊 파도 잔잠');}
+    if(wt>=17){sc+=5;rs.push('🌡️ 수온 양호');}
+    slots.push({sv:dS,ev:dE,score:sc,reasons:rs,tl:`${p2(Math.floor(dS))}:${p2(Math.round((dS%1)*60))} ~ ${p2(Math.floor(dE))}:${p2(Math.round((dE%1)*60))}`,past:dE<nowH,type:'dawn'});
+  }
+  if(!slots.some(sl=>!(sl.ev<sS||sl.sv>sE))){
+    let sc=65,rs=[`🌇 일몰 ${sun.s.toFixed(1)}시 전후 — 저녁 먹이활동 시작`];
+    if(wv<=.5){sc+=10;rs.push('🌊 파도 잔잠');}
+    if(wt>=17){sc+=5;rs.push('🌡️ 수온 양호');}
+    slots.push({sv:sS,ev:sE,score:sc,reasons:rs,tl:`${p2(Math.floor(sS))}:${p2(Math.round((sS%1)*60))} ~ ${p2(Math.floor(sE))}:${p2(Math.round((sE%1)*60))}`,past:sE<nowH,type:'dusk'});
+  }
+  return slots.sort((a,b)=>b.score-a.score);
+}
+
+function sColor(s){ return s>=80?'var(--green)':s>=60?'var(--gold)':'var(--dim)'; }
+function sLabel(s){ return s>=85?'최상':s>=70?'좋음':s>=55?'보통':'낮음'; }
+
+// ═══════════════════════════════════════════
+// 렌더링
+// ═══════════════════════════════════════════
+function renderSpots(){
+  document.getElementById('spotRail').innerHTML = SPOTS.map(s=>
+    `<div class="spot-chip ${s.id===curSpot.id?'active':''}" onclick="selectSpot('${s.id}')">${s.icon} ${s.name}</div>`
+  ).join('');
+  renderSpotInfo();
+}
+function renderSpotInfo(){
+  const s=curSpot;
+  document.getElementById('spotInfo').innerHTML=`
+    <div class="spot-info-head">
+      <div class="spot-icon">${s.icon}</div>
+      <div><div class="spot-name">${s.name}</div><div class="spot-desc">${s.desc}</div></div>
+    </div>
+    <div class="spot-tags">
+      ${s.type.map(t=>`<span class="spot-tag">${t}</span>`).join('')}
+      ${s.fish.map(f=>`<span class="spot-tag fish">🐟 ${f}</span>`).join('')}
+      ${s.warn.map(w=>`<span class="spot-tag warn">⚠️ ${w}</span>`).join('')}
+    </div>
+    <div class="spot-accuracy">${s.accuracy} &nbsp;·&nbsp; 📍 ${s.access}</div>
+    <div class="spot-tip">💡 ${s.tip}</div>`;
+}
+function selectSpot(id){
+  curSpot=SPOTS.find(s=>s.id===id);
+  cache={tides:{},wx:{},wtemp:null};
+  renderSpots();
+  renderToday();
+}
+
+async function renderToday(){
+  document.getElementById('todayHero').innerHTML='<div class="loading"><span class="spin"></span>불러오는 중...</div>';
+  const{tides,wx}=await loadDay(TODAY);
+  const mn=getMulttaeNum(TODAY);
+  const{s,l,c}=fishingScore(mn);
+  const wc=wvClass(wx.waveH);
+
+  document.getElementById('todayHero').innerHTML=`
+    <div class="today-hero">
+      <div class="hero-top">
+        <div>
+          <div class="hero-date">${fmtDateFull(TODAY)}</div>
+          <div class="hero-multtae">${mn}물</div>
+          <div class="hero-multtae-name">${getMulttaeName(mn)}</div>
+        </div>
+        <div class="hero-score">
+          <div class="score-ring ${c}"><span class="sv">${s}</span><span class="sl">${l}</span></div>
+          <div style="font-size:.65rem;color:var(--dim);margin-top:4px;">낚시 적합도</div>
+        </div>
+      </div>
+      <div class="wx-grid">
+        <div class="wx-cell"><div class="wx-icon">🌡️</div><div class="wx-val">${wx.waterTemp}°</div><div class="wx-lbl">수온</div></div>
+        <div class="wx-cell"><div class="wx-icon">💨</div><div class="wx-val">${wx.windSpeed}</div><div class="wx-lbl">${wx.windDir}풍 m/s</div></div>
+        <div class="wx-cell"><div class="wx-icon">🌊</div><div class="wx-val" style="color:${wc.c}">${wx.waveH}m</div><div class="wx-lbl">${wc.l}</div></div>
+        <div class="wx-cell"><div class="wx-icon">${skyIcon(wx.sky)}</div><div class="wx-val" style="font-size:.78rem">${wx.sky}</div><div class="wx-lbl">하늘</div></div>
+      </div>
+    </div>
+    <div class="sec" style="padding-top:4px">⏱ 오늘 조석</div>
+    <div class="tide-row">
+      ${tides.map(t=>`
+        <div class="tide-pill ${t.isHigh?'high':'low'}">
+          <div class="tp">${t.isHigh?'🔼 만조':'🔽 간조'}</div>
+          <div class="tt">${t.time}</div>
+          <div class="th">${t.height}cm</div>
+        </div>`).join('')}
+    </div>`;
+
+  renderFishTimes(tides,wx);
+  renderTideChart(tides);
+  renderWxAnalysis(wx);
+  updateStatus();
+}
+
+function renderFishTimes(tides,wx){
+  const windows=calcFishWindows(tides,wx);
+  const nowH=TODAY.getHours()+TODAY.getMinutes()/60;
+  document.getElementById('fishTimes').innerHTML = windows.map(w=>{
+    const isNow=!w.past&&nowH>=w.sv&&nowH<=w.ev;
+    const col=sColor(w.score);
+    return `
+    <div class="fish-slot ${isNow?'now':''} ${w.past?'past':''}">
+      <div class="fish-slot-head">
+        <div style="font-size:1.4rem">${isNow?'🎣':w.past?'✔️':w.type==='dawn'?'🌅':w.type==='dusk'?'🌇':'⏰'}</div>
+        <div class="slot-time">${w.tl}${isNow?`<span class="now-badge">지금!</span>`:''}</div>
+        <div class="slot-score"><div class="ss" style="color:${col}">${w.score}점</div><div class="sl" style="color:${col}">${sLabel(w.score)}</div></div>
+      </div>
+      <div class="fish-slot-reasons">
+        ${w.reasons.map(r=>`<div class="reason-row">${r}</div>`).join('')}
+      </div>
+    </div>`;
+  }).join('') + `<div style="font-size:.72rem;color:var(--dim);padding:8px 16px 4px;line-height:1.6">💡 동해는 새벽·저녁 시간대가 물때만큼 중요합니다. 점수는 물때·시간대·날씨를 종합한 참고 수치입니다.</div>`;
+}
+
+function renderTideChart(tides){
+  const range=tides.reduce((mx,t)=>Math.max(mx,t.height),0);
+  const windows=calcFishWindows(tides,{});
+  const labels=[],data=[],fishZone=[];
+  for(let i=0;i<=48;i++){
+    const h=i*.5;
+    labels.push(Number.isInteger(h)&&h%3===0?`${h}시`:'');
+    let lv=range*.5;
+    tides.forEach(t=>{
+      const[th,tm]=t.time.split(':').map(Number);
+      const tH=th+tm/60;
+      const diff=Math.min(Math.abs(h-tH),Math.abs(h-tH+24),Math.abs(h-tH-24));
+      lv+=(t.isHigh?1:-1)*Math.cos(diff*Math.PI/6.2)*range*.3;
+    });
+    const v=Math.max(0,lv).toFixed(1);
+    data.push(v);
+    const inZone=windows.some(w=>{ const s=w.sv,e=w.ev; return e>s?(h>=s&&h<=e):(h>=s||h<=e); });
+    fishZone.push(inZone?parseFloat(v):null);
+  }
+  const nowIdx=Math.round((TODAY.getHours()+TODAY.getMinutes()/60)*2);
+  const nowLine={id:'nowLine',afterDraw(chart){
+    if(nowIdx>48)return;
+    const{ctx,scales}=chart;
+    const x=scales.x.getPixelForValue(nowIdx);
+    const yT=scales.y.top,yB=scales.y.bottom;
+    ctx.save();ctx.beginPath();ctx.moveTo(x,yT);ctx.lineTo(x,yB);
+    ctx.strokeStyle='rgba(255,100,100,.8)';ctx.lineWidth=1.5;ctx.setLineDash([4,3]);ctx.stroke();
+    ctx.fillStyle='rgba(255,100,100,.9)';ctx.font='bold 9px sans-serif';ctx.fillText('지금',x+3,yT+10);
+    ctx.restore();
+  }};
+  const ctx=document.getElementById('tideChart').getContext('2d');
+  if(window._tc)window._tc.destroy();
+  window._tc=new Chart(ctx,{
+    type:'line',plugins:[nowLine],
+    data:{labels,datasets:[
+      {data:fishZone,borderColor:'transparent',backgroundColor:'rgba(6,214,160,.22)',fill:true,tension:.4,pointRadius:0,borderWidth:0,spanGaps:false},
+      {data,borderColor:'#00b4d8',backgroundColor:'rgba(0,180,216,.08)',fill:true,tension:.4,pointRadius:0,borderWidth:2}
+    ]},
+    options:{responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{title:its=>{const i=its[0].dataIndex;return`${p2(Math.floor(i/2))}:${i%2?'30':'00'}`;},label:its=>`수위 ${its.raw}cm`}}},
+    scales:{x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b8fa8',font:{size:9},maxRotation:0}},y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#6b8fa8',font:{size:9},callback:v=>v+'cm'}}}}
+  });
+}
+
+function renderWxAnalysis(wx){
+  const tips=wxTips(wx), spots=recSpots(wx);
+  document.getElementById('wxAnalysis').innerHTML=`
+    <div class="card">
+      <div style="padding:14px 16px">
+        <div style="font-size:.8rem;color:var(--dim2);margin-bottom:10px;font-weight:600">낚시 조건 분석</div>
+        ${tips.map(t=>`<div style="font-size:.8rem;padding:6px 0;border-bottom:1px solid rgba(255,255,255,.04);color:var(--text)">${t}</div>`).join('')}
+        <div style="font-size:.8rem;color:var(--dim2);margin:12px 0 8px;font-weight:600">📍 추천 포인트</div>
+        ${spots.map(s=>`<div style="font-size:.78rem;color:var(--dim2);padding:3px 0">• ${s}</div>`).join('')}
+      </div>
+    </div>`;
+}
+
+async function renderWeekGrid(){
+  document.getElementById('weekGrid').innerHTML='<div class="loading"><span class="spin"></span>불러오는 중...</div>';
+  const[days,midL,midS]=await Promise.all([
+    Promise.all(Array.from({length:7},(_,i)=>{const d=new Date(TODAY);d.setDate(d.getDate()+i);return loadDay(d);})),
+    fetchMidLand(),fetchMidSea()
+  ]);
+  document.getElementById('weekGrid').innerHTML = days.map(({tides,weather:wxOrig},i)=>{
+    const d=new Date(TODAY);d.setDate(d.getDate()+i);
+    const mn=getMulttaeNum(d);
+    const{s,l,c}=fishingScore(mn);
+    const sCol=c==='s-good'?'var(--green)':c==='s-mid'?'var(--gold)':'var(--red)';
+    let wx={...(wxOrig||simWx(d))};
+    let badge='';
+    const dn=i+1;
+    if(i>=3&&midL?.[dn]){wx={...wx,sky:midL[dn].sky,rain:midL[dn].rain>40,waveH:midS?.[dn]?.waveH??wx.waveH};badge='<span class="data-badge badge-mid">중기예보</span>';}
+    else if(i<3&&KEYS.kma&&wx._live){badge='<span class="data-badge badge-live">단기예보</span>';}
+    else{badge='<span class="data-badge badge-sim">시뮬레이션</span>';}
+    const wc=wvClass(wx.waveH);
+    return `
+    <div class="week-card ${i===0?'today':''}" onclick="this.querySelector('.week-detail').classList.toggle('open')">
+      <div class="week-head">
+        <div>
+          <div class="week-day">${wDayName(d,i)}</div>
+          <div class="week-date">${fmtDate(d)} ${badge}</div>
+        </div>
+        <div class="week-multtae">${mn}물 · ${getMulttaeName(mn).split('(')[0]}</div>
+        <div class="week-score" style="color:${sCol}">${l}</div>
+      </div>
+      <div class="week-stats">
+        <div class="week-stat">🌡️ <b>${wx.waterTemp}°C</b></div>
+        <div class="week-stat">💨 <b>${wx.windDir} ${wx.windSpeed}m/s</b></div>
+        <div class="week-stat">🌊 <b style="color:${wc.c}">${wx.waveH}m</b></div>
+        <div class="week-stat">${skyIcon(wx.sky)} <b>${wx.sky}</b></div>
+      </div>
+      <div class="week-tides">
+        ${tides.map(t=>`<span class="week-tide-tag ${t.isHigh?'h':'l'}">${t.isHigh?'🔼':'🔽'} ${t.time} (${t.height}cm)</span>`).join('')}
+      </div>
+      <div class="week-detail">
+        ${wxTips(wx).map(t=>`<div class="week-detail-row">${t}</div>`).join('')}
+        ${wx.rain?`<div class="week-detail-row" style="color:var(--gold)">⚠️ 강수 가능성</div>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderGuide(){
+  const info=[
+    {n:1,l:'한물',c:'wc-bad',t:'사리'},{n:2,l:'두물',c:'wc-mid',t:'조류증가'},
+    {n:3,l:'세물',c:'wc-good',t:'시작'},{n:4,l:'네물',c:'wc-great',t:'최적'},
+    {n:5,l:'다섯물',c:'wc-great',t:'최상'},{n:6,l:'여섯물',c:'wc-great',t:'최고'},
+    {n:7,l:'일곱물',c:'wc-mid',t:'조금전'},{n:8,l:'여덟물',c:'wc-bad',t:'조금'},
+    {n:9,l:'아홉물',c:'wc-mid',t:'회복'},{n:10,l:'열물',c:'wc-good',t:'양호'},
+    {n:11,l:'열한물',c:'wc-great',t:'최적'},{n:12,l:'열두물',c:'wc-great',t:'최상'},
+    {n:13,l:'열세물',c:'wc-great',t:'활성'},{n:14,l:'열네물',c:'wc-good',t:'양호'},
+    {n:15,l:'보름물',c:'wc-bad',t:'사리'},
+  ];
+  document.getElementById('guideWheel').innerHTML=info.map(it=>`
+    <div class="wheel-cell ${it.c}"><div class="wn">${it.n}</div><div class="wl">${it.l}</div><div class="wl" style="margin-top:1px">${it.t}</div></div>`).join('');
+  document.getElementById('guideItems').innerHTML=[
+    {icon:'🟢',title:'최상 (4~6물, 11~13물)',body:'조류가 적당히 흘러 먹이 활동 활발. 루어·원투·찌낚시 모두 효과적.'},
+    {icon:'🔵',title:'좋음 (3물, 10물, 14물)',body:'조류 흐름 양호. 여명~아침 물때 공략 추천.'},
+    {icon:'🟡',title:'보통 (2물, 7물, 9물, 15물)',body:'조류 약하거나 강함. 포인트·미끼 선택 중요.'},
+    {icon:'🔴',title:'나쁨 (1물, 8물)',body:'사리·조금. 동해는 조차가 작아 영향 적지만 활성도 낮음.'},
+    {icon:'💡',title:'동해안 특성',body:'동해는 조차(20~50cm)가 매우 작아 서해보다 물때 영향이 적습니다. 수온 17°C 이상 + 파고 1m 이하 + 남~동풍 조건이 최적입니다.'},
+  ].map(it=>`<div class="guide-item"><h4>${it.icon} ${it.title}</h4><p>${it.body}</p></div>`).join('');
+}
+
+function renderFishGrid(){
+  const cur=TODAY.getMonth()+1;
+  document.getElementById('fishSecTitle').textContent=`${cur}월 방파제 · 내항 어종`;
+  document.getElementById('fishGrid').innerHTML=FISH_DATA.map((f,i)=>{
+    const active=f.months.includes(cur);
+    return `<div class="fish-card" onclick="openFishModal(${i})">
+      <div class="fish-emoji">${f.emoji}</div>
+      <div class="fish-name">${f.name}</div>
+      <div class="fish-season">${f.season}</div>
+      <div class="fish-badge ${active?'fb-on':'fb-off'}">${active?'🟢 지금 시즌':'⚫ 비시즌'}</div>
+      <div class="fish-hint">채비 보기 →</div>
+    </div>`;
+  }).join('');
+}
+
+function openFishModal(idx){
+  const f=FISH_DATA[idx];
+  const cur=TODAY.getMonth()+1;
+  const active=f.months.includes(cur);
+  const icons={'찌낚시':'🎏','루어낚시':'🪝','민장대':'🪄','구멍치기':'🕳️','원투낚시':'🏹'};
+  document.getElementById('fishModalTitle').textContent=`${f.emoji} ${f.name} 채비 가이드`;
+  document.getElementById('fishModalBody').innerHTML=`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+      <div style="font-size:2.8rem">${f.emoji}</div>
+      <div>
+        <div style="font-size:1rem;font-weight:700">${f.name}</div>
+        <div class="fish-badge ${active?'fb-on':'fb-off'}" style="margin-top:6px">${active?`🟢 지금 시즌 (${cur}월)`:'⚫ 비시즌'}</div>
+      </div>
+    </div>
+    <div style="font-size:.8rem;color:var(--dim2);background:rgba(0,0,0,.2);border-radius:10px;padding:10px 12px;margin-bottom:14px;line-height:1.65">${f.desc}</div>
+    ${Object.entries(f.rigs).map(([k,r])=>`
+    <div class="rig-item ${r.ok?'':'disabled'}">
+      <div class="rig-head">
+        <span class="rig-icon">${icons[k]}</span>
+        <span class="rig-name">${k}</span>
+        <span class="rig-badge ${r.ok?'rb-ok':'rb-no'}">${r.ok?'추천':'비추천'}</span>
+      </div>
+      ${r.ok?`<div class="rig-detail">${r.d}</div>`:''}
+    </div>`).join('')}`;
+  document.getElementById('fishModal').classList.add('open');
+}
+function closeFishModal(){ document.getElementById('fishModal').classList.remove('open'); }
+
+function updateStatus(){
+  const dot=document.getElementById('statusDot');
+  const txt=document.getElementById('statusText');
+  const hK=!!KEYS.khoa,hT=!!KEYS.temp,hW=!!KEYS.kma,hM=!!KEYS.mid;
+  if(hK&&hT&&hW&&hM){dot.className='status-dot dot-live';txt.textContent='실시간 데이터 — 조석 ✓ 수온 ✓ 단기 ✓ 중기 ✓';}
+  else if(hK||hT||hW||hM){dot.className='status-dot dot-partial';txt.textContent=`일부 실시간 — 조석 ${hK?'✓':'✗'} 수온 ${hT?'✓':'✗'} 단기 ${hW?'✓':'✗'} 중기 ${hM?'✓':'✗'}`;}
+  else{dot.className='status-dot dot-demo';txt.textContent='시뮬레이션 데이터 — ⚙️ 를 눌러 API 키를 설정하세요';}
+}
+
+function openApiModal(){
+  document.getElementById('iKhoa').value=KEYS.khoa;
+  document.getElementById('iTemp').value=KEYS.temp;
+  document.getElementById('iKma').value=KEYS.kma;
+  document.getElementById('iMid').value=KEYS.mid;
+  document.getElementById('apiModal').classList.add('open');
+}
+function closeApiModal(){ document.getElementById('apiModal').classList.remove('open'); }
+function saveKeys(){
+  KEYS.khoa=document.getElementById('iKhoa').value.trim();
+  KEYS.temp=document.getElementById('iTemp').value.trim();
+  KEYS.kma=document.getElementById('iKma').value.trim();
+  KEYS.mid=document.getElementById('iMid').value.trim();
+  if(KEYS.khoa)localStorage.setItem('khoa_key',KEYS.khoa);
+  if(KEYS.temp)localStorage.setItem('temp_key',KEYS.temp);
+  if(KEYS.kma)localStorage.setItem('kma_key',KEYS.kma);
+  if(KEYS.mid)localStorage.setItem('mid_key',KEYS.mid);
+  closeApiModal();
+  cache={tides:{},wx:{},wtemp:null};
+  init();
+}
+
+// 탭 모달 바깥 터치로 닫기
+document.getElementById('fishModal').addEventListener('click',e=>{ if(e.target===e.currentTarget)closeFishModal(); });
+document.getElementById('apiModal').addEventListener('click',e=>{ if(e.target===e.currentTarget)closeApiModal(); });
+
+// ═══════════════════════════════════════════
+// 유틸
+// ═══════════════════════════════════════════
+function fmtD(d){ return`${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}`; }
+function p2(n){ return String(n).padStart(2,'0'); }
+function fmtDateFull(d){ const ds=['일','월','화','수','목','금','토'];return`${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${ds[d.getDay()]})`; }
+function fmtDate(d){ const ds=['일','월','화','수','목','금','토'];return`${d.getMonth()+1}/${d.getDate()}(${ds[d.getDay()]})`; }
+function wDayName(d,i){ if(i===0)return'오늘';if(i===1)return'내일';return['일','월','화','수','목','금','토'][d.getDay()]+'요일'; }
+function wvClass(h){ const v=parseFloat(h);if(v<=.5)return{l:'잔잠',c:'var(--green)'};if(v<=1)return{l:'약간',c:'var(--accent2)'};if(v<=2)return{l:'보통',c:'var(--gold)'};return{l:'높음',c:'var(--red)'}; }
+function skyIcon(sky){ return sky==='맑음'?'☀️':sky==='구름조금'?'⛅':'☁️'; }
+function wxTips(wx){
+  const ts=[],wv=parseFloat(wx?.waveH||0),ws=parseFloat(wx?.windSpeed||0),wt=parseFloat(wx?.waterTemp||16);
+  if(wv<=.5)ts.push('✅ 파도 잔잠 — 선상·방파제 모두 최적');
+  else if(wv<=1)ts.push('🟡 파도 약간 — 방파제 낚시 양호');
+  else if(wv<=1.5)ts.push('🟠 파도 있음 — 안전한 방파제 권장');
+  else ts.push('🔴 파고 높음 — 낚시 주의 필요');
+  if(ws<=3)ts.push('✅ 바람 약함 — 루어 캐스팅 좋음');
+  else if(ws<=5)ts.push('🟡 바람 보통 — 원투낚시 유리');
+  else ts.push('🟠 강풍 — 무거운 봉돌 사용 권장');
+  if(wt>=17)ts.push('✅ 수온 양호 — 고등어·방어 활성');
+  else ts.push('🟡 수온 낮음 — 저수온성 어종 공략');
+  return ts;
+}
+function recSpots(wx){ const wv=parseFloat(wx?.waveH||0);return wv>1.5?['주문진항 내항','강릉항 내항','안목해변 방파제']:['주문진항 외항 방파제','안목해변 테트라포드','사천진리 갯바위','연곡해변 모래사장']; }
+
+function switchPage(name, el){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab-item').forEach(t=>t.classList.remove('active'));
+  document.getElementById('page-'+name).classList.add('active');
+  el.classList.add('active');
+  if(name==='week')renderWeekGrid();
+}
+
+function updateClock(){
+  const n=new Date();
+  document.getElementById('clock').textContent=`${p2(n.getHours())}:${p2(n.getMinutes())}:${p2(n.getSeconds())}`;
+}
+
+async function init(){
+  updateStatus();
+  await renderToday();
+}
+
+// PWA 서비스워커 등록
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+
+// 시작
+renderSpots();
+renderGuide();
+renderFishGrid();
+setInterval(updateClock,1000);
+updateClock();
+init();
+</script>
+</body>
+</html>
